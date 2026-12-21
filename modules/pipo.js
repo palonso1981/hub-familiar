@@ -42,10 +42,25 @@ export function mountPipo(container, { db, user }) {
           + Registrar paseo ahora
         </button>
 
-        <div class="mt-3 text-center">
-          <button id="btn-undo-walk" class="hidden text-xs underline opacity-70 hover:opacity-100 py-1 px-2">
-            Deshacer último paseo
+        <div class="mt-3 flex items-center justify-center gap-4">
+          <button id="btn-past-toggle" class="text-xs underline opacity-80 hover:opacity-100 py-1 px-2">
+            + Paseo anterior
           </button>
+          <button id="btn-undo-walk" class="hidden text-xs underline opacity-70 hover:opacity-100 py-1 px-2">
+            Deshacer último
+          </button>
+        </div>
+
+        <div id="past-walk-panel" class="hidden mt-4 pt-4 border-t border-white/10 space-y-3">
+          <div class="grid grid-cols-3 gap-2">
+            <button data-mins="30" class="btn-quick-past py-2 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-semibold active:scale-95 transition">Hace 30m</button>
+            <button data-mins="60" class="btn-quick-past py-2 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-semibold active:scale-95 transition">Hace 1h</button>
+            <button data-mins="120" class="btn-quick-past py-2 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-semibold active:scale-95 transition">Hace 2h</button>
+          </div>
+          <div class="flex gap-2">
+            <input id="past-walk-time" type="time" class="flex-1 rounded-xl bg-slate-950/60 border border-white/15 px-3 py-2 text-sm text-white" />
+            <button id="btn-past-save" class="px-4 py-2 rounded-xl bg-white text-slate-950 font-bold text-sm active:scale-95 transition">Guardar</button>
+          </div>
         </div>
       </section>
 
@@ -83,6 +98,10 @@ export function mountPipo(container, { db, user }) {
   const walkCount = container.querySelector("#walk-count");
   const walkMeta = container.querySelector("#walk-meta");
   const btnWalk = container.querySelector("#btn-walk");
+  const btnPastToggle = container.querySelector("#btn-past-toggle");
+  const pastPanel = container.querySelector("#past-walk-panel");
+  const pastTimeInput = container.querySelector("#past-walk-time");
+  const btnPastSave = container.querySelector("#btn-past-save");
   const btnUndoWalk = container.querySelector("#btn-undo-walk");
   const btnDesayuno = container.querySelector("#btn-desayuno");
   const btnCena = container.querySelector("#btn-cena");
@@ -163,18 +182,48 @@ export function mountPipo(container, { db, user }) {
     }
   }
 
-  btnWalk.addEventListener("click", () => {
-    const now = Date.now();
+  function registerWalkAt(ts) {
     const today = getTodayStr();
-    const walksToday = getNormalizedWalksToday();
-    const entry = { ts: now, por: userName };
+    const d = new Date(ts);
+    const walkDay = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+    const entry = { ts, por: userName };
 
+    let walksToday = getNormalizedWalksToday();
+    if (walkDay === today) {
+      walksToday = [...walksToday, entry].sort((a, b) => a.ts - b.ts);
+    }
+
+    const isNewer = !state.ultimoPaseo || ts >= state.ultimoPaseo.ts;
     savePatch({
-      ultimoPaseoAnterior: state.ultimoPaseo || null,
-      ultimoPaseo: entry,
+      ultimoPaseoAnterior: isNewer ? (state.ultimoPaseo || null) : (state.ultimoPaseoAnterior || null),
+      ultimoPaseo: isNewer ? entry : state.ultimoPaseo,
       paseosFecha: today,
-      paseosHoy: [...walksToday, entry]
+      paseosHoy: walksToday
     });
+    pastPanel.classList.add("hidden");
+  }
+
+  btnWalk.addEventListener("click", () => registerWalkAt(Date.now()));
+
+  btnPastToggle.addEventListener("click", () => {
+    pastTimeInput.value = formatTime(Date.now());
+    pastPanel.classList.toggle("hidden");
+  });
+
+  container.querySelectorAll(".btn-quick-past").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const mins = Number(btn.dataset.mins);
+      registerWalkAt(Date.now() - mins * 60000);
+    });
+  });
+
+  btnPastSave.addEventListener("click", () => {
+    if (!pastTimeInput.value) return;
+    const [hh, mm] = pastTimeInput.value.split(":").map(Number);
+    const d = new Date();
+    d.setHours(hh, mm, 0, 0);
+    if (d.getTime() > Date.now()) d.setDate(d.getDate() - 1);
+    registerWalkAt(d.getTime());
   });
 
   btnUndoWalk.addEventListener("click", () => {
