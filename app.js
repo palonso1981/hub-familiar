@@ -1,34 +1,27 @@
-import { auth, db } from "./firebase-config.js";
+import { auth } from "./firebase-config.js";
 import {
   GoogleAuthProvider,
   signInWithPopup,
   signOut,
   onAuthStateChanged
 } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
-import { mountPipo } from "./modules/pipo.js";
 
-// Registro de módulos del Hub (añadir aquí los futuros)
-const MODULES = {
-  pipo: { label: "🐶 Pipo", mount: mountPipo }
-};
-
-const DEFAULT_MODULE = "pipo";
+// Lista de apps del Hub (cuando creemos una nueva, añadimos 1 línea aquí)
+const APPS = [
+  { name: "Pipo", desc: "Paseos y comidas", icon: "🐶", url: "/pipo/" }
+];
 
 const loaderView = document.getElementById("loader-view");
 const loginView = document.getElementById("login-view");
 const appView = document.getElementById("app-view");
 const loginError = document.getElementById("login-error");
-const moduleNav = document.getElementById("module-nav");
-const moduleContainer = document.getElementById("module-container");
-
-let currentUser = null;
-let currentCleanup = null;
+const userGreeting = document.getElementById("user-greeting");
+const hubGrid = document.getElementById("hub-grid");
 
 document.getElementById("btn-login").addEventListener("click", async () => {
   loginError.classList.add("hidden");
   try {
-    const provider = new GoogleAuthProvider();
-    await signInWithPopup(auth, provider);
+    await signInWithPopup(auth, new GoogleAuthProvider());
   } catch (err) {
     loginError.textContent = "Error al iniciar sesión: " + err.message;
     loginError.classList.remove("hidden");
@@ -37,49 +30,29 @@ document.getElementById("btn-login").addEventListener("click", async () => {
 
 document.getElementById("btn-logout").addEventListener("click", () => signOut(auth));
 
-function getActiveModuleKey() {
-  const hash = window.location.hash.replace("#", "").toLowerCase();
-  return MODULES[hash] ? hash : DEFAULT_MODULE;
+function renderHub() {
+  hubGrid.innerHTML = APPS.map(
+    (app) => `
+      <a href="${app.url}" class="rounded-3xl p-5 bg-slate-900 border border-slate-800 hover:border-slate-700 active:scale-95 transition flex flex-col justify-between min-h-[130px] shadow-lg">
+        <span class="text-3xl">${app.icon}</span>
+        <div class="mt-4">
+          <div class="font-bold text-base text-slate-100">${app.name}</div>
+          <div class="text-xs text-slate-400 mt-0.5">${app.desc}</div>
+        </div>
+      </a>
+    `
+  ).join("");
 }
-
-function renderNav(activeKey) {
-  moduleNav.innerHTML = Object.entries(MODULES)
-    .map(([key, mod]) => {
-      const active = key === activeKey;
-      const cls = active
-        ? "bg-slate-100 text-slate-950 font-semibold"
-        : "bg-slate-900 text-slate-400 border border-slate-800";
-      return `<a href="#${key}" class="px-3.5 py-1.5 rounded-full text-sm transition shrink-0 ${cls}">${mod.label}</a>`;
-    })
-    .join("");
-}
-
-function loadCurrentModule() {
-  if (!currentUser) return;
-  if (currentCleanup) {
-    currentCleanup();
-    currentCleanup = null;
-  }
-  const key = getActiveModuleKey();
-  renderNav(key);
-  currentCleanup = MODULES[key].mount(moduleContainer, { db, user: currentUser });
-}
-
-window.addEventListener("hashchange", loadCurrentModule);
 
 onAuthStateChanged(auth, (user) => {
   loaderView.classList.add("hidden");
-  currentUser = user;
-
   if (user) {
+    const firstName = (user.displayName || user.email || "").split(" ")[0];
+    userGreeting.textContent = `Hola, ${firstName}`;
+    renderHub();
     loginView.classList.add("hidden");
     appView.classList.remove("hidden");
-    loadCurrentModule();
   } else {
-    if (currentCleanup) {
-      currentCleanup();
-      currentCleanup = null;
-    }
     appView.classList.add("hidden");
     loginView.classList.remove("hidden");
   }
