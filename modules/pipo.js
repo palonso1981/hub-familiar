@@ -6,7 +6,7 @@ import {
 
 const HISTORY_HOURS = 36;
 const RING_MAX_HOURS = 8;
-const RING_RADIUS = 54;
+const RING_RADIUS = 46;
 const RING_CIRCUMFERENCE = 2 * Math.PI * RING_RADIUS;
 
 function getTodayStr(date = new Date()) {
@@ -45,6 +45,35 @@ function parsePastTimeToTs(timeStr) {
   return d.getTime();
 }
 
+function getBowlSvg(isDone) {
+  if (!isDone) {
+    // Plato LLENO rebosando pienso (Pendiente de comer)
+    return `
+      <svg viewBox="0 0 100 68" class="w-20 h-14 mx-auto drop-shadow-md">
+        <ellipse cx="50" cy="34" rx="34" ry="12" fill="#92400e"/>
+        <circle cx="34" cy="27" r="7" fill="#d97706"/>
+        <circle cx="46" cy="21" r="8" fill="#f59e0b"/>
+        <circle cx="59" cy="24" r="7.5" fill="#d97706"/>
+        <circle cx="67" cy="30" r="6" fill="#b45309"/>
+        <circle cx="40" cy="31" r="6.5" fill="#b45309"/>
+        <circle cx="52" cy="29" r="7" fill="#fbbf24"/>
+        <path d="M14 34 L22 58 C23 62 28 64 50 64 C72 64 77 62 78 58 L86 34 Z" fill="#f59e0b"/>
+        <ellipse cx="50" cy="34" rx="36" ry="8" fill="none" stroke="#fef3c7" stroke-width="2.5" opacity="0.6"/>
+        <path d="M24 44 Q50 50 76 44" fill="none" stroke="#78350f" stroke-width="2" opacity="0.35"/>
+      </svg>
+    `;
+  }
+  // Plato VACÍO (Ya ha comido)
+  return `
+    <svg viewBox="0 0 100 68" class="w-20 h-14 mx-auto opacity-85">
+      <ellipse cx="50" cy="34" rx="35" ry="9" fill="#064e3b"/>
+      <path d="M14 34 L22 58 C23 62 28 64 50 64 C72 64 77 62 78 58 L86 34 Z" fill="#10b981" opacity="0.85"/>
+      <ellipse cx="50" cy="34" rx="36" ry="8" fill="none" stroke="#a7f3d0" stroke-width="2.5"/>
+      <path d="M40 34 L47 40 L62 27" fill="none" stroke="#a7f3d0" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>
+    </svg>
+  `;
+}
+
 export function mountPipo(container, { db, user }) {
   const ref = doc(db, "hub", "pipo");
   const userName = (user.displayName || user.email || "Usuario").split(" ")[0];
@@ -53,90 +82,33 @@ export function mountPipo(container, { db, user }) {
 
   container.innerHTML = `
     <div class="space-y-4 w-full pb-6">
-      <!-- Tarjeta Paseos con Anillo Visual -->
-      <section id="walk-card" class="rounded-3xl p-5 bg-slate-900 border border-slate-800 transition-colors duration-300 shadow-xl">
-        <div class="flex items-center justify-between text-xs uppercase tracking-wider opacity-80 mb-3">
-          <span id="walk-status" class="font-semibold">Sin registros</span>
-          <span id="walk-count">Hoy: 0 paseos</span>
-        </div>
-
-        <div class="flex items-center gap-5 my-2">
-          <!-- Anillo SVG -->
-          <div class="relative w-32 h-32 shrink-0 flex items-center justify-center">
-            <svg class="w-full h-full -rotate-90" viewBox="0 0 128 128">
-              <circle cx="64" cy="64" r="${RING_RADIUS}" fill="none" stroke="currentColor" stroke-width="10" class="opacity-15" />
-              <circle id="walk-ring" cx="64" cy="64" r="${RING_RADIUS}" fill="none" stroke="currentColor" stroke-width="10" stroke-linecap="round"
-                stroke-dasharray="${RING_CIRCUMFERENCE}" stroke-dashoffset="${RING_CIRCUMFERENCE}" class="transition-all duration-500 text-emerald-400" />
-            </svg>
-            <div class="absolute inset-0 flex flex-col items-center justify-center text-center">
-              <span class="text-[10px] uppercase tracking-widest opacity-65">Sin bajar</span>
-              <span id="walk-elapsed" class="text-2xl font-extrabold tracking-tight leading-tight">--</span>
-            </div>
-          </div>
-
-          <!-- Info + Botón rápido -->
-          <div class="flex-1 space-y-3">
-            <p id="walk-meta" class="text-xs opacity-80 leading-relaxed">Pulsa para registrar el primer paseo</p>
-            <button id="btn-walk" class="w-full py-3.5 px-4 rounded-2xl bg-white text-slate-950 font-bold text-sm shadow-md active:scale-95 transition">
-              + Paseo ahora
-            </button>
-          </div>
-        </div>
-
-        <div class="mt-3 flex items-center justify-center gap-4">
-          <button id="btn-past-toggle" class="text-xs underline opacity-80 hover:opacity-100 py-1 px-2">
-            + Paseo anterior
-          </button>
-          <button id="btn-undo-walk" class="hidden text-xs underline opacity-70 hover:opacity-100 py-1 px-2">
-            Deshacer último
-          </button>
-        </div>
-
-        <!-- Panel paseo pasado -->
-        <div id="past-walk-panel" class="hidden mt-3 pt-3 border-t border-white/10 space-y-2.5">
-          <div class="grid grid-cols-3 gap-2">
-            <button data-mins="30" class="btn-quick-past py-2 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-semibold active:scale-95 transition">Hace 30m</button>
-            <button data-mins="60" class="btn-quick-past py-2 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-semibold active:scale-95 transition">Hace 1h</button>
-            <button data-mins="120" class="btn-quick-past py-2 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-semibold active:scale-95 transition">Hace 2h</button>
-          </div>
-          <div class="flex gap-2">
-            <input id="past-walk-time" type="time" class="flex-1 rounded-xl bg-slate-950/60 border border-white/15 px-3 py-2 text-sm text-white" />
-            <button id="btn-past-save" class="px-4 py-2 rounded-xl bg-white text-slate-950 font-bold text-sm active:scale-95 transition">Guardar</button>
-          </div>
-        </div>
-      </section>
-
-      <!-- Bloque Comidas -->
+      <!-- 1. COMIDAS (Protagonista arriba) -->
       <section class="space-y-3">
         <div class="grid grid-cols-2 gap-3">
-          <div id="card-desayuno" class="rounded-3xl p-4 border transition flex flex-col justify-between min-h-[118px] bg-slate-900 border-slate-800 relative">
-            <button id="btn-desayuno" class="text-left w-full flex-1 flex flex-col justify-between active:scale-95 transition">
+          <div id="card-desayuno" class="rounded-3xl p-4 border-2 transition flex flex-col justify-between min-h-[168px] relative">
+            <button id="btn-desayuno" class="text-center w-full flex-1 flex flex-col items-center justify-between active:scale-95 transition">
               <div class="flex items-center justify-between w-full">
-                <span class="text-2xl">🥣</span>
-                <span id="desayuno-badge" class="text-xs font-semibold px-2 py-0.5 rounded-full bg-slate-800 text-slate-400">Pendiente</span>
+                <span class="text-xs font-bold uppercase tracking-wider opacity-80">☀️ Desayuno</span>
+                <span id="desayuno-badge" class="text-[11px] font-bold px-2 py-0.5 rounded-full">Pendiente</span>
               </div>
-              <div class="mt-3 pr-7">
-                <div class="font-bold text-base">Desayuno</div>
-                <div id="desayuno-meta" class="text-xs text-slate-400 mt-0.5">Toca para marcar</div>
-              </div>
+              <div id="desayuno-bowl" class="my-2"></div>
+              <div id="desayuno-meta" class="text-xs font-medium pr-5">Toca al darle</div>
             </button>
-            <button id="btn-desayuno-time" title="Otra hora" class="absolute bottom-3 right-3 w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center text-xs active:scale-90 transition">
+            <button id="btn-desayuno-time" title="Cambiar hora" class="absolute bottom-3 right-3 w-7 h-7 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center text-xs active:scale-90 transition">
               🕒
             </button>
           </div>
 
-          <div id="card-cena" class="rounded-3xl p-4 border transition flex flex-col justify-between min-h-[118px] bg-slate-900 border-slate-800 relative">
-            <button id="btn-cena" class="text-left w-full flex-1 flex flex-col justify-between active:scale-95 transition">
+          <div id="card-cena" class="rounded-3xl p-4 border-2 transition flex flex-col justify-between min-h-[168px] relative">
+            <button id="btn-cena" class="text-center w-full flex-1 flex flex-col items-center justify-between active:scale-95 transition">
               <div class="flex items-center justify-between w-full">
-                <span class="text-2xl">🌙</span>
-                <span id="cena-badge" class="text-xs font-semibold px-2 py-0.5 rounded-full bg-slate-800 text-slate-400">Pendiente</span>
+                <span class="text-xs font-bold uppercase tracking-wider opacity-80">🌙 Cena</span>
+                <span id="cena-badge" class="text-[11px] font-bold px-2 py-0.5 rounded-full">Pendiente</span>
               </div>
-              <div class="mt-3 pr-7">
-                <div class="font-bold text-base">Cena</div>
-                <div id="cena-meta" class="text-xs text-slate-400 mt-0.5">Toca para marcar</div>
-              </div>
+              <div id="cena-bowl" class="my-2"></div>
+              <div id="cena-meta" class="text-xs font-medium pr-5">Toca al darle</div>
             </button>
-            <button id="btn-cena-time" title="Otra hora" class="absolute bottom-3 right-3 w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center text-xs active:scale-90 transition">
+            <button id="btn-cena-time" title="Cambiar hora" class="absolute bottom-3 right-3 w-7 h-7 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center text-xs active:scale-90 transition">
               🕒
             </button>
           </div>
@@ -155,7 +127,51 @@ export function mountPipo(container, { db, user }) {
         </div>
       </section>
 
-      <!-- Historial últimas 36h -->
+      <!-- 2. PASEOS (Compacto debajo) -->
+      <section id="walk-card" class="rounded-3xl p-4 bg-slate-900 border border-slate-800 transition-colors duration-300 shadow-lg">
+        <div class="flex items-center justify-between text-xs uppercase tracking-wider opacity-80 mb-2">
+          <span id="walk-status" class="font-semibold">Sin registros</span>
+          <span id="walk-count">Hoy: 0 paseos</span>
+        </div>
+
+        <div class="flex items-center gap-4">
+          <div class="relative w-28 h-28 shrink-0 flex items-center justify-center">
+            <svg class="w-full h-full -rotate-90" viewBox="0 0 112 112">
+              <circle cx="56" cy="56" r="${RING_RADIUS}" fill="none" stroke="currentColor" stroke-width="9" class="opacity-15" />
+              <circle id="walk-ring" cx="56" cy="56" r="${RING_RADIUS}" fill="none" stroke="currentColor" stroke-width="9" stroke-linecap="round"
+                stroke-dasharray="${RING_CIRCUMFERENCE}" stroke-dashoffset="${RING_CIRCUMFERENCE}" class="transition-all duration-500 text-emerald-400" />
+            </svg>
+            <div class="absolute inset-0 flex flex-col items-center justify-center text-center px-2">
+              <span class="text-[9px] uppercase tracking-widest opacity-65">Sin bajar</span>
+              <span id="walk-elapsed" class="text-xl font-extrabold tracking-tight leading-tight">--</span>
+            </div>
+          </div>
+
+          <div class="flex-1 space-y-2.5">
+            <p id="walk-meta" class="text-xs opacity-80 leading-snug">Pulsa para registrar un paseo</p>
+            <button id="btn-walk" class="w-full py-3 px-4 rounded-2xl bg-white text-slate-950 font-bold text-sm shadow-md active:scale-95 transition">
+              + Paseo ahora
+            </button>
+            <button id="btn-past-toggle" class="w-full text-center text-xs underline opacity-75 hover:opacity-100 py-0.5">
+              + Paseo anterior
+            </button>
+          </div>
+        </div>
+
+        <div id="past-walk-panel" class="hidden mt-3 pt-3 border-t border-white/10 space-y-2.5">
+          <div class="grid grid-cols-3 gap-2">
+            <button data-mins="30" class="btn-quick-past py-2 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-semibold active:scale-95 transition">Hace 30m</button>
+            <button data-mins="60" class="btn-quick-past py-2 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-semibold active:scale-95 transition">Hace 1h</button>
+            <button data-mins="120" class="btn-quick-past py-2 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-semibold active:scale-95 transition">Hace 2h</button>
+          </div>
+          <div class="flex gap-2">
+            <input id="past-walk-time" type="time" class="flex-1 rounded-xl bg-slate-950/60 border border-white/15 px-3 py-2 text-sm text-white" />
+            <button id="btn-past-save" class="px-4 py-2 rounded-xl bg-white text-slate-950 font-bold text-sm active:scale-95 transition">Guardar</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- 3. HISTORIAL ÚLTIMAS 36H (Con botón borrar sincronizado) -->
       <section class="rounded-3xl p-4 bg-slate-900/70 border border-slate-800/80">
         <div class="flex items-center justify-between mb-3">
           <h2 class="text-xs font-semibold uppercase tracking-wider text-slate-400">Últimas 36 horas</h2>
@@ -179,7 +195,6 @@ export function mountPipo(container, { db, user }) {
   const pastPanel = container.querySelector("#past-walk-panel");
   const pastTimeInput = container.querySelector("#past-walk-time");
   const btnPastSave = container.querySelector("#btn-past-save");
-  const btnUndoWalk = container.querySelector("#btn-undo-walk");
 
   const cardDesayuno = container.querySelector("#card-desayuno");
   const cardCena = container.querySelector("#card-cena");
@@ -214,28 +229,26 @@ export function mountPipo(container, { db, user }) {
     return raw.filter((e) => e && e.ts >= cutoff).sort((a, b) => b.ts - a.ts);
   }
 
-  function buildUpdatedEvents(newEvent) {
-    const cutoff = Date.now() - HISTORY_HOURS * 3600000;
-    const base = (Array.isArray(state.eventos) ? state.eventos : []).filter((e) => e && e.ts >= cutoff);
-    return [...base, newEvent].sort((a, b) => b.ts - a.ts);
-  }
-
   function renderMealCard(card, key, mealData) {
     const badge = container.querySelector(`#${key}-badge`);
+    const bowl = container.querySelector(`#${key}-bowl`);
     const meta = container.querySelector(`#${key}-meta`);
+    const isDone = Boolean(mealData);
 
-    if (mealData) {
-      card.className = "rounded-3xl p-4 border transition flex flex-col justify-between min-h-[118px] bg-emerald-950/70 border-emerald-500/50 text-emerald-50 relative";
-      badge.className = "text-xs font-semibold px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300";
-      badge.textContent = "Hecho ✓";
-      meta.className = "text-xs text-emerald-200/80 mt-0.5";
+    bowl.innerHTML = getBowlSvg(isDone);
+
+    if (isDone) {
+      card.className = "rounded-3xl p-4 border-2 transition flex flex-col justify-between min-h-[168px] relative bg-emerald-950/60 border-emerald-500/40 text-emerald-50";
+      badge.className = "text-[11px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300";
+      badge.textContent = "Comido ✓";
+      meta.className = "text-xs font-medium text-emerald-200/85 pr-5";
       meta.textContent = `${mealData.por} · ${mealData.hora}`;
     } else {
-      card.className = "rounded-3xl p-4 border transition flex flex-col justify-between min-h-[118px] bg-slate-900 border-slate-800 text-slate-100 relative";
-      badge.className = "text-xs font-semibold px-2 py-0.5 rounded-full bg-slate-800 text-slate-400";
-      badge.textContent = "Pendiente";
-      meta.className = "text-xs text-slate-400 mt-0.5";
-      meta.textContent = "Toca para marcar";
+      card.className = "rounded-3xl p-4 border-2 transition flex flex-col justify-between min-h-[168px] relative bg-amber-950/40 border-amber-500/60 text-amber-50 shadow-lg";
+      badge.className = "text-[11px] font-bold px-2 py-0.5 rounded-full bg-amber-500/25 text-amber-300";
+      badge.textContent = "Sin comer";
+      meta.className = "text-xs font-medium text-amber-200/80 pr-5";
+      meta.textContent = "Toca al darle";
     }
   }
 
@@ -248,28 +261,47 @@ export function mountPipo(container, { db, user }) {
       return;
     }
 
-    const icons = { paseo: "🐾", desayuno: "🥣", cena: "🌙" };
+    const icons = { paseo: "🐾", desayuno: "☀️", cena: "🌙" };
     const labels = { paseo: "Paseo", desayuno: "Desayuno", cena: "Cena" };
 
     historyList.innerHTML = events
       .map(
-        (ev) => `
-        <li class="flex items-center justify-between py-2 px-3 rounded-2xl bg-slate-950/60 border border-slate-800/70">
-          <div class="flex items-center gap-2.5">
-            <span class="text-base">${icons[ev.tipo] || "•"}</span>
-            <div>
+        (ev, idx) => `
+        <li class="flex items-center justify-between gap-2 py-2 px-3 rounded-2xl bg-slate-950/60 border border-slate-800/70">
+          <div class="flex items-center gap-2.5 min-w-0">
+            <span class="text-base shrink-0">${icons[ev.tipo] || "•"}</span>
+            <div class="truncate">
               <div class="font-medium text-slate-200 leading-tight">${labels[ev.tipo] || ev.tipo}</div>
               <div class="text-[11px] text-slate-400">${ev.por}</div>
             </div>
           </div>
-          <span class="text-xs font-medium text-slate-300">${formatDayTime(ev.ts)}</span>
+          <div class="flex items-center gap-2 shrink-0">
+            <span class="text-xs font-medium text-slate-300">${formatDayTime(ev.ts)}</span>
+            <button data-idx="${idx}" title="Eliminar" class="btn-del-event w-7 h-7 rounded-full bg-slate-800/80 hover:bg-rose-500/30 text-slate-400 hover:text-rose-300 flex items-center justify-center text-xs active:scale-90 transition">
+              ✕
+            </button>
+          </div>
         </li>
       `
       )
       .join("");
+
+    historyList.querySelectorAll(".btn-del-event").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const target = events[Number(btn.dataset.idx)];
+        if (!target) return;
+        const label = labels[target.tipo] || target.tipo;
+        if (!confirm(`¿Eliminar ${label} (${formatDayTime(target.ts)})?`)) return;
+        deleteEvent(target);
+      });
+    });
   }
 
   function render() {
+    const meals = getNormalizedMeals();
+    renderMealCard(cardDesayuno, "desayuno", meals.desayuno);
+    renderMealCard(cardCena, "cena", meals.cena);
+
     const walksToday = getNormalizedWalksToday();
     walkCount.textContent = `Hoy: ${walksToday.length} ${walksToday.length === 1 ? "paseo" : "paseos"}`;
 
@@ -277,6 +309,7 @@ export function mountPipo(container, { db, user }) {
     if (last && last.ts) {
       const { diffMin, h, text } = getElapsed(last.ts);
       walkElapsed.textContent = text;
+      walkElapsed.className = `${h >= 10 ? "text-lg" : "text-xl"} font-extrabold tracking-tight leading-tight`;
       walkMeta.textContent = `Último: ${last.por} (${formatDayTime(last.ts)})`;
 
       const ratio = Math.min(1, diffMin / (RING_MAX_HOURS * 60));
@@ -284,31 +317,25 @@ export function mountPipo(container, { db, user }) {
 
       if (h < 4) {
         walkStatus.textContent = "🟢 Tranquilo";
-        walkCard.className = "rounded-3xl p-5 bg-emerald-950/75 border border-emerald-500/40 text-emerald-50 transition-colors duration-300 shadow-xl";
+        walkCard.className = "rounded-3xl p-4 bg-emerald-950/70 border border-emerald-500/40 text-emerald-50 transition-colors duration-300 shadow-lg";
         walkRing.className.baseVal = "transition-all duration-500 text-emerald-400";
       } else if (h < 7) {
         walkStatus.textContent = "🟡 Toca pronto";
-        walkCard.className = "rounded-3xl p-5 bg-amber-950/75 border border-amber-500/50 text-amber-50 transition-colors duration-300 shadow-xl";
+        walkCard.className = "rounded-3xl p-4 bg-amber-950/70 border border-amber-500/50 text-amber-50 transition-colors duration-300 shadow-lg";
         walkRing.className.baseVal = "transition-all duration-500 text-amber-400";
       } else {
         walkStatus.textContent = "🔴 ¡Toca bajar!";
-        walkCard.className = "rounded-3xl p-5 bg-rose-950/75 border border-rose-500/60 text-rose-50 transition-colors duration-300 shadow-xl";
+        walkCard.className = "rounded-3xl p-4 bg-rose-950/70 border border-rose-500/60 text-rose-50 transition-colors duration-300 shadow-lg";
         walkRing.className.baseVal = "transition-all duration-500 text-rose-400";
       }
-
-      btnUndoWalk.classList.toggle("hidden", walksToday.length === 0);
     } else {
       walkStatus.textContent = "⚪ Sin registros";
       walkElapsed.textContent = "--";
-      walkMeta.textContent = "Pulsa para registrar el primer paseo";
+      walkMeta.textContent = "Pulsa para registrar un paseo";
       walkRing.style.strokeDashoffset = RING_CIRCUMFERENCE;
-      walkCard.className = "rounded-3xl p-5 bg-slate-900 border border-slate-800 text-slate-100 transition-colors duration-300 shadow-xl";
-      btnUndoWalk.classList.add("hidden");
+      walkCard.className = "rounded-3xl p-4 bg-slate-900 border border-slate-800 text-slate-100 transition-colors duration-300 shadow-lg";
     }
 
-    const meals = getNormalizedMeals();
-    renderMealCard(cardDesayuno, "desayuno", meals.desayuno);
-    renderMealCard(cardCena, "cena", meals.cena);
     renderHistory();
   }
 
@@ -322,44 +349,54 @@ export function mountPipo(container, { db, user }) {
     }
   }
 
-  function registerWalkAt(ts) {
+  function syncFromEvents(updatedEvents) {
     const today = getTodayStr();
-    const walkDay = getTodayStr(new Date(ts));
-    const entry = { ts, por: userName };
+    const sorted = [...updatedEvents].sort((a, b) => b.ts - a.ts);
 
-    let walksToday = getNormalizedWalksToday();
-    if (walkDay === today) {
-      walksToday = [...walksToday, entry].sort((a, b) => a.ts - b.ts);
-    }
+    const walksAll = sorted.filter((e) => e.tipo === "paseo");
+    const walksToday = walksAll
+      .filter((e) => getTodayStr(new Date(e.ts)) === today)
+      .sort((a, b) => a.ts - b.ts)
+      .map((e) => ({ ts: e.ts, por: e.por }));
 
-    const isNewer = !state.ultimoPaseo || ts >= state.ultimoPaseo.ts;
+    const lastWalk = walksAll.length > 0 ? { ts: walksAll[0].ts, por: walksAll[0].por } : null;
+
+    const findTodayMeal = (tipo) => {
+      const found = sorted.find((e) => e.tipo === tipo && getTodayStr(new Date(e.ts)) === today);
+      return found ? { por: found.por, hora: formatTime(found.ts), ts: found.ts } : null;
+    };
+
     savePatch({
-      ultimoPaseoAnterior: isNewer ? (state.ultimoPaseo || null) : (state.ultimoPaseoAnterior || null),
-      ultimoPaseo: isNewer ? entry : state.ultimoPaseo,
+      eventos: sorted,
+      ultimoPaseo: lastWalk,
       paseosFecha: today,
       paseosHoy: walksToday,
-      eventos: buildUpdatedEvents({ tipo: "paseo", ts, por: userName })
+      comidasFecha: today,
+      desayuno: findTodayMeal("desayuno"),
+      cena: findTodayMeal("cena")
     });
+  }
+
+  function deleteEvent(target) {
+    const remaining = getRecentEvents().filter(
+      (e) => !(e.ts === target.ts && e.tipo === target.tipo && e.por === target.por)
+    );
+    syncFromEvents(remaining);
+  }
+
+  function registerWalkAt(ts) {
+    const updated = [...getRecentEvents(), { tipo: "paseo", ts, por: userName }];
+    syncFromEvents(updated);
     pastPanel.classList.add("hidden");
   }
 
   function saveMealAt(key, ts) {
-    const today = getTodayStr();
     const mealDay = getTodayStr(new Date(ts));
-    const meals = getNormalizedMeals();
-    const entry = { por: userName, hora: formatTime(ts), ts };
-
-    const patch = {
-      eventos: buildUpdatedEvents({ tipo: key, ts, por: userName })
-    };
-
-    if (mealDay === today) {
-      patch.comidasFecha = today;
-      patch.desayuno = key === "desayuno" ? entry : meals.desayuno;
-      patch.cena = key === "cena" ? entry : meals.cena;
-    }
-
-    savePatch(patch);
+    // Elimina duplicado del mismo tipo en ese mismo día antes de guardar
+    const withoutDup = getRecentEvents().filter(
+      (e) => !(e.tipo === key && getTodayStr(new Date(e.ts)) === mealDay)
+    );
+    syncFromEvents([...withoutDup, { tipo: key, ts, por: userName }]);
     pastMealPanel.classList.add("hidden");
     editingMealKey = null;
   }
@@ -370,15 +407,10 @@ export function mountPipo(container, { db, user }) {
 
     if (meals[key]) {
       if (!confirm(`¿Desmarcar ${label}?`)) return;
-      const filteredEvents = getRecentEvents().filter(
+      const filtered = getRecentEvents().filter(
         (e) => !(e.tipo === key && getTodayStr(new Date(e.ts)) === today)
       );
-      savePatch({
-        comidasFecha: today,
-        desayuno: key === "desayuno" ? null : meals.desayuno,
-        cena: key === "cena" ? null : meals.cena,
-        eventos: filteredEvents
-      });
+      syncFromEvents(filtered);
     } else {
       saveMealAt(key, Date.now());
     }
@@ -407,24 +439,6 @@ export function mountPipo(container, { db, user }) {
   btnPastSave.addEventListener("click", () => {
     if (!pastTimeInput.value) return;
     registerWalkAt(parsePastTimeToTs(pastTimeInput.value));
-  });
-
-  btnUndoWalk.addEventListener("click", () => {
-    const walksToday = getNormalizedWalksToday();
-    if (walksToday.length === 0) return;
-    if (!confirm("¿Deshacer el último paseo registrado?")) return;
-
-    const removed = walksToday[walksToday.length - 1];
-    const updated = walksToday.slice(0, -1);
-    const restoredLast = updated.length > 0 ? updated[updated.length - 1] : (state.ultimoPaseoAnterior || null);
-    const updatedEvents = getRecentEvents().filter((e) => !(e.tipo === "paseo" && e.ts === removed.ts));
-
-    savePatch({
-      ultimoPaseo: restoredLast,
-      paseosFecha: getTodayStr(),
-      paseosHoy: updated,
-      eventos: updatedEvents
-    });
   });
 
   btnDesayuno.addEventListener("click", () => toggleMeal("desayuno", "Desayuno"));
