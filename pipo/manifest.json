@@ -1,0 +1,18 @@
+{
+  "id": "/pipo/",
+  "name": "Pipo",
+  "short_name": "Pipo",
+  "start_url": "/pipo/",
+  "scope": "/pipo/",
+  "display": "standalone",
+  "background_color": "#020617",
+  "theme_color": "#0f172a",
+  "icons": [
+    {
+      "src": "/pipo/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
