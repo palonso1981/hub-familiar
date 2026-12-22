@@ -2,46 +2,8 @@
 <html lang="es">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <meta name="theme-color" content="#0f172a" />
-  <title>Hub Familiar</title>
-  <link rel="manifest" href="/manifest.json" />
-  <link rel="icon" type="image/svg+xml" href="/icon.svg" />
-  <script src="https://cdn.tailwindcss.com"></script>
+  <meta http-equiv="refresh" content="0; url=/hub/" />
+  <script>window.location.replace("/hub/");</script>
 </head>
-<body class="bg-slate-950 text-slate-100 min-h-screen antialiased select-none">
-
-  <!-- Login -->
-  <div id="login-view" class="hidden min-h-screen flex flex-col items-center justify-center p-6 text-center">
-    <div class="w-16 h-16 rounded-2xl bg-slate-800 flex items-center justify-center text-3xl mb-4 shadow-lg">🏠</div>
-    <h1 class="text-2xl font-bold tracking-tight mb-2">Hub Familiar</h1>
-    <p class="text-slate-400 text-sm mb-8 max-w-xs">Acceso privado con tu cuenta de Google autorizada.</p>
-    <button id="btn-login" class="w-full max-w-xs bg-white text-slate-900 font-semibold py-3.5 px-6 rounded-2xl shadow-lg active:scale-95 transition">
-      Entrar con Google
-    </button>
-    <p id="login-error" class="text-rose-400 text-xs mt-4 hidden"></p>
-  </div>
-
-  <!-- Panel del Hub -->
-  <div id="app-view" class="hidden max-w-md mx-auto min-h-screen flex flex-col p-5">
-    <header class="flex items-center justify-between mb-6">
-      <div>
-        <h1 class="text-xl font-bold tracking-tight">🏠 Casa</h1>
-        <p id="user-greeting" class="text-xs text-slate-400"></p>
-      </div>
-      <button id="btn-logout" class="text-xs text-slate-400 hover:text-white px-3 py-1.5 rounded-lg bg-slate-900 border border-slate-800">
-        Salir
-      </button>
-    </header>
-
-    <main id="hub-grid" class="grid grid-cols-2 gap-3"></main>
-  </div>
-
-  <!-- Loader -->
-  <div id="loader-view" class="min-h-screen flex items-center justify-center">
-    <div class="w-8 h-8 border-4 border-slate-700 border-t-emerald-400 rounded-full animate-spin"></div>
-  </div>
-
-  <script type="module" src="/app.js"></script>
-</body>
+<body style="background:#020617"></body>
 </html>
